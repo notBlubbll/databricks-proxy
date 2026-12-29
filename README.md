@@ -21,7 +21,9 @@ calls with a bearer token.
 
 1. Copy this repository to `~/.config/opencode/plugins/databricks-proxy/`.
    OpenCode discovers the plugin automatically — no build step.
-2. Sign in to Databricks in one of two ways:
+2. Sign in to Databricks in one of two ways (see
+   [Set up a Databricks account](#set-up-a-databricks-account) if you do not
+   have a workspace yet):
    - **Databricks CLI:** `databricks auth login --host https://<workspace-host>`
      (valid CLI profiles are imported automatically, tokens refresh on their own), or
    - **PAT:** copy `accounts.json.example` to `accounts.json` and fill in
@@ -41,6 +43,25 @@ calls with a bearer token.
 > **Keep the proxy local.** Anything that can reach `http://127.0.0.1:17341`
 > can spend your Databricks model quota. `accounts.json`, `opencode.json` and
 > the runtime files are git-ignored.
+
+## Set up a Databricks account
+
+1. Sign up for a free Databricks trial at
+   [databricks.com/try-databricks](https://www.databricks.com/try-databricks) and
+   create a workspace — its URL is your `host`, `https://<workspace-host>`.
+2. Give the proxy a credential for that workspace:
+   - **Databricks CLI (recommended):** install the Databricks CLI, then run
+     `databricks auth login --host https://<workspace-host>`. Valid CLI profiles
+     are imported automatically and their OAuth tokens refresh on their own.
+   - **Personal access token:** in the workspace open **Settings → Developer →
+     Access tokens → Generate new token**, then put `host` and the `dapi...`
+     token in `accounts.json` (see [Multiple accounts](#multiple-accounts)).
+3. Check which models the workspace can use: `node index.js --probe-models`
+   pings every catalog model and disables the ones that are unapproved or
+   deprecated. Trial workspaces usually only have the open models enabled:
+   `gpt-oss-120b`, `gpt-oss-20b`, `gemma-3-12b`, `llama-4-maverick`,
+   `meta-llama-3-3-70b-instruct`, `qwen3-next-80b-a3b-instruct`,
+   `qwen35-122b-a10b`.
 
 ## Multiple accounts
 
@@ -186,6 +207,31 @@ Add it to OpenCode (see `opencode.mcp.json`):
 
 Use the `/ai-gateway/mcp-services/<catalog>.<schema>.<service>` URL for MCP
 clients — `/ml/ai-gateway/mcp?o=<workspace-id>` is the workspace UI page.
+
+## API or MCP?
+
+**The model provider calls the Databricks REST API directly — MCP is not
+involved in the provider path.** Every `/v1/*` request is forwarded over HTTPS
+to the workspace's AI Gateway unified MLflow API:
+
+```
+POST https://<workspace-host>/ai-gateway/mlflow/v1/chat/completions
+POST https://<workspace-host>/ai-gateway/mlflow/v1/responses
+GET  https://<workspace-host>/ai-gateway/mlflow/v1/models
+Authorization: Bearer <PAT or CLI OAuth token>
+X-Databricks-Org-Id: <workspace-id>        (when known)
+```
+
+No Unity Gateway CLI (`uv` / `ug`) is needed. MCP is optional and separate:
+
+- `http://127.0.0.1:17341/mcp` — the proxy's own MCP endpoint (tools
+  `list_models`, `chat`, `usage`, `accounts`); its `chat` tool calls the same
+  REST API through the account pool. In OpenCode Code Mode the tools are found
+  with `search({ query: "databricks-proxy tools", namespace: "databricks-proxy" })`
+  and called as `tools["databricks-proxy"].chat({...})` inside `execute`.
+- `https://<workspace-host>/ai-gateway/mcp-services/system.ai.genie_one_mcp` —
+  Databricks' own Unity Gateway MCP service (Genie One), independent of the
+  model proxy and configured as `databricks-genie` in `opencode.mcp.json`.
 
 ## Privacy and no leaks
 

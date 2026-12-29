@@ -21,6 +21,7 @@ calls with a bearer token (`Authorization: Bearer <token>`, plus
 
 ### Accounts
 
+Create a workspace first if needed: [databricks.com/try-databricks](https://www.databricks.com/try-databricks).
 An **account** is one Databricks workspace login:
 
 | Field | Meaning |
