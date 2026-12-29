@@ -1,0 +1,20 @@
+{
+  "accounts": [
+    {
+      "name": "work",
+      "host": "https://<workspace-host>",
+      "token": "dapi...",
+      "orgId": "<workspace-id>"
+    },
+    {
+      "name": "personal",
+      "host": "https://<other-workspace-host>",
+      "profile": "DEFAULT"
+    }
+  ],
+  "active": "work",
+  "defaultHost": "https://<workspace-host>",
+  "pins": {},
+  "seen": {},
+  "ignoredProfiles": []
+}

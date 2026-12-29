@@ -1,0 +1,29 @@
+{
+  "name": "databricks-proxy",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Databricks AI Gateway in OpenCode: an OpenAI-compatible local proxy with a multi-account pool, retries, usage tracking, an MCP endpoint and a Desktop dashboard — one install.",
+  "type": "module",
+  "main": "./index.js",
+  "exports": {
+    ".": "./index.js",
+    "./server": "./index.js",
+    "./gui-experimental": "./gui/plugin.toml"
+  },
+  "files": [
+    "index.js",
+    "gui",
+    "opencode.databricks.json",
+    "opencode.mcp.json",
+    "accounts.json.example",
+    "docs",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "start": "node index.js",
+    "test": "node test/run-tests.mjs",
+    "leak-check": "node test/leak-check.mjs"
+  },
+  "license": "MIT"
+}

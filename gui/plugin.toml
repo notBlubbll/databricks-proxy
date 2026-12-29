@@ -1,0 +1,7 @@
+id = "databricks"
+name = "Databricks"
+version = "1.0.0"
+contract = "1.15"
+description = "Databricks proxy usage: tokens by model, spend over time, accounts and recent errors"
+entry = "init.js"
+capabilities = ["server-rpc"]

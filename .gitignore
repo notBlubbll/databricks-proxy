@@ -1,0 +1,17 @@
+# live credentials and local workspace details — never commit
+accounts.json
+keys.json
+opencode.json
+
+# runtime state and logs
+.databricks-proxy.log
+.databricks-usage.json
+.databricks-usage.jsonl
+.databricks-models.json
+*.tmp
+.mind-automation-state.json
+
+# tooling
+node_modules/
+Thumbs.db
+.DS_Store

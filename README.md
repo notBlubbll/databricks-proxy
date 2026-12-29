@@ -1,0 +1,171 @@
+# databricks-proxy
+
+Use **Databricks AI Gateway** models in **OpenCode V2**. The plugin runs a local
+OpenAI-compatible proxy for the Databricks unified MLflow API and adds:
+
+- a **Databricks** model provider (auto-registered with the live model catalog),
+- a **multi-account pool**: several workspaces or PATs / Databricks CLI logins,
+  session pinning, active-account switching and failover when a token is
+  rejected, a model is disabled on a workspace, or an account is rate-limited,
+- a **Desktop dashboard** for tokens by model, spend over time, per-account
+  usage, recent errors and account management,
+- an **MCP endpoint** (`POST /mcp`) that lets OpenCode list and chat with the
+  models through the same pool.
+
+No Unity Gateway CLI (`uv` / `ug`) is required — everything is plain HTTPS API
+calls with a bearer token.
+
+[Quick start](#quick-start) · [Multiple accounts](#multiple-accounts) · [Provider and model list](#provider-and-model-list) · [Dashboard](#dashboard) · [MCP](#mcp) · [Configuration and API](docs/reference.md)
+
+## Quick start
+
+1. Copy this repository to `~/.config/opencode/plugins/databricks-proxy/`.
+   OpenCode discovers the plugin automatically — no build step.
+2. Sign in to Databricks in one of two ways:
+   - **Databricks CLI:** `databricks auth login --host https://<workspace-host>`
+     (valid CLI profiles are imported automatically, tokens refresh on their own), or
+   - **PAT:** copy `accounts.json.example` to `accounts.json` and fill in
+     `host`, `token` (`dapi...`) and optional `orgId` for one or more accounts.
+3. Pick a model under **Databricks** in OpenCode, or try it from the terminal:
+
+   ```sh
+   opencode models | grep system.ai
+   opencode run -m databricks/system.ai.gpt-oss-120b "hello"
+   ```
+
+   The provider is registered at runtime; `opencode.databricks.json` is the
+   same provider config for manual merging into `opencode.json`.
+4. In OpenCode Desktop run **Databricks: Show usage** for the dashboard, or
+   check `http://127.0.0.1:17341/status`.
+
+> **Keep the proxy local.** Anything that can reach `http://127.0.0.1:17341`
+> can spend your Databricks model quota. `accounts.json`, `opencode.json` and
+> the runtime files are git-ignored.
+
+## Multiple accounts
+
+Each account is one workspace login in `accounts.json` (git-ignored):
+
+```json
+{
+  "accounts": [
+    { "name": "work", "host": "https://<workspace-host>", "token": "dapi...", "orgId": "<workspace-id>" },
+    { "name": "personal", "host": "https://<other-workspace-host>", "profile": "DEFAULT" }
+  ],
+  "active": "work",
+  "defaultHost": "https://<workspace-host>"
+}
+```
+
+- `token` is a personal access token; `profile` names a Databricks CLI profile
+  whose OAuth token is fetched with `databricks auth token -p <profile>` and
+  cached until shortly before it expires.
+- Existing Databricks CLI profiles are imported automatically — a machine with
+  `databricks auth login` already configured needs no `accounts.json`.
+- **Add account** in the dashboard (or `POST /accounts {"login":{}}`) starts
+  `databricks auth login` for `defaultHost` and imports the new profile when
+  the browser sign-in finishes. PAT accounts can be added with
+  `POST /accounts {"add":{...}}`.
+- **Set active** makes an account the first choice for new sessions and moves
+  live sessions to it; **Logout** removes an account from the pool.
+- A session stays pinned to its account. On a 401 the proxy refreshes or moves
+  to another account; on `403 ... disabled for your workspace` it remembers the
+  model as disabled on that workspace and retries on an account that can serve
+  it; on 429 it cools the account down and retries patiently.
+
+## Provider and model list
+
+- The plugin registers the `databricks` provider with
+  `@opencode-ai/ai/providers/openai-compatible` at
+  `http://127.0.0.1:17341/v1`, with models from
+  `GET https://<workspace-host>/ai-gateway/mlflow/v1/models` (cached for 10
+  minutes in `.databricks-models.json`, with a built-in fallback list of public
+  `system.ai.*` ids).
+- `opencode.databricks.json` holds the full provider snippet (53 models) for
+  manual configuration; regenerate it with `node index.js --emit-provider`.
+- `node index.js --list-models` prints the catalog ids; `opencode models`
+  lists them once the provider is loaded.
+- Models are registered with `low` / `medium` / `high` reasoning variants
+  (`reasoningEffort`, sent upstream as `reasoning_effort`).
+
+## Dashboard
+
+**Databricks: Show usage** opens a panel laid out like OpenCode's Context page:
+
+- **Header** — tokens, requests, cache hit rate and estimated API cost for
+  `Today | 24h | 7d | 30d | All`, plus a share rail of the window's models.
+- **Tokens by model** — one tile per model with usage, tinted by model family.
+- **Over time** — Requests / Tokens / Cost bars, coloured by the dominant model
+  family of each bin.
+- **Models** — ranked rows; expand one for input, cached, reasoning, latency,
+  decode speed and cost, and **Switch this session to …**.
+- **Recent errors** — the newest upstream failures (status, model, request id).
+- **Accounts** — each account with host, credential kind (pat / cli), status
+  (active / cooling / N live), today's tokens and requests, disabled models,
+  and **Set active** / **Logout**; **Add account** starts a new login.
+
+The panel reads the same reports as the HTTP routes over the server RPC
+`databricks.panel` (`status`, `usage`, `series`, `accounts`, `addAccount`,
+`logoutAccount`, `setActiveAccount`, `switchAccount`, `refresh`).
+
+## MCP
+
+The proxy exposes a Streamable HTTP MCP endpoint at
+`http://127.0.0.1:17341/mcp` with four tools:
+
+| Tool | Purpose |
+| --- | --- |
+| `list_models` | Model ids, names, families and which accounts can serve them. |
+| `chat` | Ask a Databricks model a prompt through the account pool. |
+| `usage` | Token usage and estimated cost for a window. |
+| `accounts` | Configured accounts (masked) and the active one. |
+
+Add it to OpenCode (see `opencode.mcp.json`):
+
+```jsonc
+{
+  "mcp": {
+    "servers": {
+      "databricks-proxy": {
+        "type": "remote",
+        "url": "http://127.0.0.1:17341/mcp",
+        "oauth": false
+      }
+    }
+  }
+}
+```
+
+`opencode.mcp.json` also shows the Databricks Unity Gateway MCP service
+(`system.ai.genie_one_mcp`):
+
+```jsonc
+{
+  "mcp": {
+    "servers": {
+      "databricks-genie": {
+        "type": "remote",
+        "url": "https://<workspace-host>/ai-gateway/mcp-services/system.ai.genie_one_mcp",
+        "oauth": { "scope": "ai-gateway offline_access" }
+      }
+    }
+  }
+}
+```
+
+Use the `/ai-gateway/mcp-services/<catalog>.<schema>.<service>` URL for MCP
+clients — `/ml/ai-gateway/mcp?o=<workspace-id>` is the workspace UI page.
+
+## Privacy and no leaks
+
+- `accounts.json`, `opencode.json`, `.databricks-usage.*`, `.databricks-proxy.log`
+  and `.databricks-models.json` are git-ignored.
+- `npm run leak-check` scans the repository for Databricks PATs, workspace
+  hosts and long numeric workspace/account ids.
+- Status and dashboard output show workspace hosts and masked credential hints
+  only; full tokens are returned by the loopback-only `/accounts/reveal`.
+
+## More information
+
+- [Accounts, routing, local API, MCP tools, configuration and tests](docs/reference.md)
+- [MIT license](LICENSE)

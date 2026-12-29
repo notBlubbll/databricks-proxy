@@ -1,0 +1,18 @@
+{
+  "mcp": {
+    "servers": {
+      "databricks-proxy": {
+        "type": "remote",
+        "url": "http://127.0.0.1:17341/mcp",
+        "oauth": false
+      },
+      "databricks-genie": {
+        "type": "remote",
+        "url": "https://<workspace-host>/ai-gateway/mcp-services/system.ai.genie_one_mcp",
+        "oauth": {
+          "scope": "ai-gateway offline_access"
+        }
+      }
+    }
+  }
+}
