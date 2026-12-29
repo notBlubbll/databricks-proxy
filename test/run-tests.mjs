@@ -59,6 +59,7 @@ function startMock() {
         data: [
           "system.ai.gpt-oss-120b", "system.ai.test-model", "system.ai.disabled-one", "system.ai.flaky-503",
           "system.ai.ratelimit", "system.ai.badstream", "system.ai.nofinish", "system.ai.inband", "system.ai.responses-test",
+          "system.ai.unapproved", "system.ai.deprecated",
         ].map((id) => ({ id, object: "model", owned_by: "databricks" })),
       });
     }
@@ -77,6 +78,12 @@ function startMock() {
       res.write("data: [DONE]\n\n");
       res.end();
       return;
+    }
+    if (model === "system.ai.unapproved") {
+      return json(403, { error_code: "PERMISSION_DENIED", message: "PERMISSION_DENIED: Access to this model is disabled for your workspace. Your Databricks account may require verification or additional model-access approval." });
+    }
+    if (model === "system.ai.deprecated") {
+      return json(400, { error_code: "BAD_REQUEST", message: "BAD_REQUEST: This endpoint is deprecated." });
     }
     if (model === "system.ai.disabled-one") {
       if (auth === "Bearer pat-one") {
@@ -570,6 +577,32 @@ await test("gui: Databricks dashboard modules render with the proxy payload shap
   }
 });
 
+await test("POST /models/probe pings every model and disables unapproved/deprecated ones", async () => {
+  await post("/accounts", { refresh: true });
+  const r = await post("/models/probe", {});
+  assert.equal(r.status, 200);
+  assert.equal(r.json.ok, true);
+  assert.equal(r.json.probed, 11);
+  assert.ok(r.json.working.includes("system.ai.gpt-oss-120b"));
+  assert.ok(r.json.working.includes("system.ai.test-model"));
+  assert.ok(r.json.working.includes("system.ai.disabled-one"), "works on the second account");
+  assert.equal(r.json.disabled["system.ai.unapproved"], "disabled for your workspace (unapproved)");
+  assert.equal(r.json.disabled["system.ai.deprecated"], "deprecated");
+  const models = (await get("/v1/models")).json;
+  const un = models.data.find((m) => m.id === "system.ai.unapproved");
+  assert.equal(un.available, false);
+  assert.match(un.disabled_reason, /unapproved/);
+  const ok = models.data.find((m) => m.id === "system.ai.gpt-oss-120b");
+  assert.equal(ok.available, true);
+  const st = (await get("/status")).json;
+  assert.equal(st.catalog.disabled, 2);
+  assert.ok(st.catalog.disabledModels["system.ai.unapproved"]);
+  assert.ok(st.catalog.probedAt > 0);
+  const mcp = await post("/mcp", { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "list_models", arguments: {} } });
+  const mUn = mcp.json.result.structuredContent.models.find((m) => m.id === "system.ai.unapproved");
+  assert.equal(mUn.available, false);
+});
+
 await test("trial end date is exposed in /status and blocks requests after the cutoff for all accounts", async () => {
   const st = (await get("/status")).json;
   assert.equal(st.trial.endsAt, Date.parse("2027-01-26T20:36:27+01:00"));
@@ -630,6 +663,9 @@ await test("opencode.databricks.json is a valid provider snippet and the repo pa
   assert.equal(p.settings.baseURL, "http://127.0.0.1:17341/v1");
   assert.ok(Object.keys(p.models).length >= 50);
   assert.ok(p.models["system.ai.gpt-oss-120b"]);
+  assert.notEqual(p.models["system.ai.gpt-oss-120b"].disabled, true);
+  assert.ok(Object.values(p.models).some((m) => m.disabled === true), "unapproved models are marked disabled");
+  assert.ok(Object.values(p.models).filter((m) => m.disabled !== true).length >= 1);
   const { execFileSync } = await import("node:child_process");
   execFileSync(process.execPath, [path.join(ROOT, "test", "leak-check.mjs")], { cwd: ROOT, stdio: "pipe" });
 });

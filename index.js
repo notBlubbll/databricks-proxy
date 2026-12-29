@@ -82,7 +82,7 @@ const DEBUG_LOOP = DEBUG;
 const LOG_FILE = process.env.DATABRICKS_PROXY_LOG_FILE || path.join(PLUGIN_DIR, ".databricks-proxy.log");
 let logWrites = 0;
 let quietLogs = false;
-const CLI_EMIT = process.argv.includes("--emit-provider") || process.argv.includes("--list-models");
+const CLI_EMIT = process.argv.includes("--emit-provider") || process.argv.includes("--list-models") || process.argv.includes("--probe-models");
 function log(msg) {
   const line = `${new Date().toISOString()} ${msg}`;
   if (!quietLogs && !CLI_EMIT) try { console.log(`${TAG} ${msg}`); } catch {}
@@ -977,7 +977,7 @@ const FALLBACK_MODELS = [
   "system.ai.meta-llama-3-3-70b-instruct", "system.ai.qwen3-embedding-0-6b", "system.ai.qwen3-next-80b-a3b-instruct",
   "system.ai.qwen35-122b-a10b",
 ].filter((id) => id !== "system.ai.gpt-20b");
-const catalog = (globalThis.__databricksCatalog ||= { models: [], fetchedAt: 0, source: null, loading: null });
+const catalog = (globalThis.__databricksCatalog ||= { models: [], fetchedAt: 0, source: null, loading: null, disabled: {}, probedAt: 0 });
 
 const cap = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
 const NAME_PATTERNS = [
@@ -1076,6 +1076,127 @@ function catalogFromCacheFile() {
   if (j && Array.isArray(j.models) && j.models.length) return normalizeCatalogModels(j.models);
   return null;
 }
+// The cache file also carries the probe verdict: `disabled` maps a model id to
+// the reason it cannot be used on the configured accounts ("disabled for your
+// workspace", "deprecated", "not a chat model", ...). Disabled models are still
+// listed but registered with enabled=false so OpenCode's picker hides them.
+function saveModelsCache() {
+  try {
+    atomicWriteFile(MODELS_CACHE_FILE, JSON.stringify({
+      fetchedAt: catalog.fetchedAt,
+      models: catalog.models,
+      disabled: catalog.disabled || {},
+      probedAt: catalog.probedAt || 0,
+    }, null, 2) + "\n");
+  } catch (e) {
+    log(`could not save model cache: ${e?.message || e}`);
+  }
+}
+function loadCatalogCache() {
+  const j = safeParseJson((() => { try { return fs.readFileSync(MODELS_CACHE_FILE, "utf8"); } catch { return null; } })());
+  if (!j || typeof j !== "object") return;
+  if (Array.isArray(j.models) && j.models.length && !catalog.models.length) {
+    catalog.models = normalizeCatalogModels(j.models);
+    catalog.source = "cache";
+    catalog.fetchedAt = Number(j.fetchedAt) || 0;
+  }
+  if (j.disabled && typeof j.disabled === "object" && !Array.isArray(j.disabled)) {
+    catalog.disabled = {};
+    for (const [id, reason] of Object.entries(j.disabled)) if (typeof id === "string" && id) catalog.disabled[id] = String(reason || "disabled");
+  }
+  if (Number.isFinite(Number(j.probedAt))) catalog.probedAt = Number(j.probedAt);
+}
+// A model is available when the last probe did not mark it disabled and not
+// every configured account has learned a 403 for it.
+function catalogModelAvailable(id) {
+  if (catalog.disabled && catalog.disabled[id]) return false;
+  if (accounts.length && accounts.every((a) => a._modelAccess && a._modelAccess[id] === "disabled")) return false;
+  return true;
+}
+function isEmbeddingModelId(id) {
+  return /embedding|(^|[.\-])(bge|gte)-/.test(String(id || "").toLowerCase());
+}
+function classifyModelProbe(status, text, id = "") {
+  if (status >= 200 && status < 300) return { ok: true };
+  if (status === 429) {
+    // Embedding models answer the chat endpoint with a workspace rate-limit
+    // error; they only serve /embeddings, so they are not chat models.
+    if (isEmbeddingModelId(id)) return { ok: false, reason: "embedding model (not a chat model)" };
+    return { ok: true, rateLimited: true };
+  }
+  if (status === 401) return { ok: null, reason: "unauthorized (token)" };
+  if (status === 403 && /disabled for your workspace|PERMISSION_DENIED|not approved|verification/i.test(text)) return { ok: false, reason: "disabled for your workspace (unapproved)" };
+  if (status === 400 && /deprecated/i.test(text)) return { ok: false, reason: "deprecated" };
+  if (status === 400 && /does not serve chat/i.test(text)) return { ok: false, reason: "not a chat model" };
+  if (status === 404) return { ok: false, reason: "not found" };
+  return { ok: false, reason: `HTTP ${status}: ${snippet(text, 160)}` };
+}
+async function probeOneModel(acc, token, id) {
+  const base = accountBase(acc);
+  const body = Buffer.from(JSON.stringify({ model: id, max_tokens: 4, stream: false, messages: [{ role: "user", content: "hi" }] }), "utf8");
+  const headers = {
+    "content-type": "application/json", accept: "application/json",
+    authorization: `Bearer ${token}`,
+    ...(acc.orgId ? { "x-databricks-org-id": acc.orgId } : {}),
+    "content-length": String(body.length),
+  };
+  const up = await upstreamRequest(`${base}/chat/completions`, { method: "POST", headers, body });
+  const text = await consumeBody(up);
+  const status = up.statusCode;
+  try { up.destroy(); } catch {}
+  return { status, text, ...classifyModelProbe(status, text, id) };
+}
+// Ping every catalog model with a tiny chat completion across all accounts.
+// A model works when at least one account answers 2xx (or 429: rate-limited
+// still means the model is approved). Otherwise it is stored in
+// catalog.disabled with its reason, persisted in the models cache file and
+// used by provider registration and --emit-provider.
+async function probeModels({ concurrency = 4 } = {}) {
+  const ids = await refreshCatalog().catch(() => catalogModelsSync());
+  if (trialEnded()) return { ok: false, message: `trial ended at ${trialEndIso()}`, disabled: catalog.disabled };
+  if (!accounts.length) await refreshCliProfiles({ force: true }).catch(() => {});
+  const usable = [];
+  for (const a of accounts) {
+    try { usable.push({ acc: a, token: await resolveAccountToken(a) }); } catch (e) { dbg(`probe: no token for ${a.id}: ${e?.message || e}`); }
+  }
+  if (!usable.length) return { ok: false, message: "no account with a usable token", disabled: catalog.disabled };
+  const disabled = {};
+  const working = [];
+  const notes = {};
+  let index = 0;
+  const worker = async () => {
+    for (;;) {
+      const i = index++;
+      if (i >= ids.length) return;
+      const id = ids[i];
+      let anyOk = false;
+      let lastReason = "";
+      let rateLimited = false;
+      for (const { acc, token } of usable) {
+        try {
+          const r = await probeOneModel(acc, token, id);
+          if (r.ok === true) { anyOk = true; if (r.rateLimited) rateLimited = true; else break; }
+          else if (r.ok === null) { anyOk = true; notes[id] = r.reason; break; }
+          else { lastReason = r.reason || "disabled"; markModelAccess(acc, id, "disabled"); }
+        } catch (e) {
+          lastReason = `connection: ${e?.message || e}`;
+        }
+      }
+      if (anyOk) { working.push(id); if (rateLimited) notes[id] = "rate-limited"; }
+      else disabled[id] = lastReason || "disabled";
+    }
+  };
+  await Promise.all(Array.from({ length: Math.max(1, Math.min(concurrency, 8)) }, worker));
+  working.sort();
+  const sortedDisabled = {};
+  for (const id of Object.keys(disabled).sort()) sortedDisabled[id] = disabled[id];
+  catalog.disabled = sortedDisabled;
+  catalog.probedAt = Date.now();
+  saveModelsCache();
+  log(`probe: ${working.length} working, ${Object.keys(sortedDisabled).length} disabled (${Object.keys(sortedDisabled).join(", ") || "none"})`);
+  return { ok: true, probed: ids.length, working, disabled: sortedDisabled, notes, account: usable[0].acc.id, probedAt: catalog.probedAt };
+}
+loadCatalogCache();
 async function fetchCatalogFromAccount(acc) {
   const token = await resolveAccountToken(acc);
   const base = accountBase(acc);
@@ -1101,7 +1222,13 @@ async function refreshCatalog({ force = false } = {}) {
           catalog.models = ids;
           catalog.fetchedAt = Date.now();
           catalog.source = "upstream";
-          try { atomicWriteFile(MODELS_CACHE_FILE, JSON.stringify({ fetchedAt: Date.now(), models: ids }, null, 2) + "\n"); } catch {}
+          // Keep probe verdicts only for ids that still exist in the catalog.
+          if (catalog.disabled && typeof catalog.disabled === "object") {
+            const kept = {};
+            for (const id of ids) if (catalog.disabled[id]) kept[id] = catalog.disabled[id];
+            catalog.disabled = kept;
+          }
+          saveModelsCache();
           log(`catalog: ${ids.length} model(s) from ${acc.id}`);
           return catalog.models;
         }
@@ -1443,7 +1570,11 @@ function statusReport() {
     accounts: accountsReport(),
     accountCount: accounts.length,
     activeAccount: store.active || null,
-    catalog: { count: catalog.models.length, source: catalog.source, fetchedAt: catalog.fetchedAt },
+    catalog: {
+      count: catalog.models.length, source: catalog.source, fetchedAt: catalog.fetchedAt,
+      disabled: Object.keys(catalog.disabled || {}).length, probedAt: catalog.probedAt || 0,
+      disabledModels: catalog.disabled || {},
+    },
     trial: { endsAt: TRIAL_END_MS, ended: trialEnded(), label: trialEndIso() },
     usage: { since: usage.since, today: windowStats(null, today), lifetime: usage.lifetime },
   };
@@ -1671,6 +1802,8 @@ async function handleMcpCall(name, args = {}) {
         id,
         name: modelDisplayName(id),
         family: modelFamily(id),
+        available: catalogModelAvailable(id),
+        disabled_reason: (catalog.disabled && catalog.disabled[id]) || null,
         accounts: accounts.filter((a) => !a._modelAccess || a._modelAccess[id] !== "disabled").map((a) => a.id),
       })),
     };
@@ -2191,6 +2324,8 @@ async function handle(req, res) {
         return {
           id, object: "model", created: 0, owned_by: "databricks",
           name: info.name, family: info.family, context_length: lim.context,
+          available: catalogModelAvailable(id),
+          disabled_reason: (catalog.disabled && catalog.disabled[id]) || null,
           accounts: accounts.filter((a) => !a._modelAccess || a._modelAccess[id] !== "disabled").map((a) => a.id),
         };
       }),
@@ -2202,7 +2337,12 @@ async function handle(req, res) {
     if (!ids.includes(id)) return sendJson(res, 404, { error: { message: `unknown model ${id}`, type: "invalid_request_error", code: "model_not_found" } });
     const info = opencodeModelInfo(id);
     const lim = modelLimits(id);
-    return sendJson(res, 200, { id, object: "model", created: 0, owned_by: "databricks", name: info.name, family: info.family, context_length: lim.context, accounts: accounts.filter((a) => !a._modelAccess || a._modelAccess[id] !== "disabled").map((a) => a.id) });
+    return sendJson(res, 200, { id, object: "model", created: 0, owned_by: "databricks", name: info.name, family: info.family, context_length: lim.context, available: catalogModelAvailable(id), disabled_reason: (catalog.disabled && catalog.disabled[id]) || null, accounts: accounts.filter((a) => !a._modelAccess || a._modelAccess[id] !== "disabled").map((a) => a.id) });
+  }
+  if (pathname === "/models/probe" || pathname === "/models/probe/") {
+    if (req.method !== "POST") return sendJson(res, 405, { error: "method not allowed" });
+    const r = await probeModels().catch((e) => ({ ok: false, message: String(e?.message || e) }));
+    return sendJson(res, r.ok ? 200 : 400, r);
   }
 
   // Databricks trial quota end-of-life: block every upstream request for all
@@ -2349,13 +2489,15 @@ function providerConfigObject(port, models = catalogModelsSync()) {
   };
   for (const id of models) {
     const info = opencodeModelInfo(id);
-    out.providers[PROVIDER_ID].models[id] = {
+    const entry = {
       name: info.name,
       cost: info.cost,
       capabilities: { tools: true, input: info.input, output: info.output },
       limit: { context: info.context, output: info.outputLimit },
       variants: info.variants,
     };
+    if (!catalogModelAvailable(id)) entry.disabled = true;
+    out.providers[PROVIDER_ID].models[id] = entry;
   }
   return out;
 }
@@ -2402,7 +2544,7 @@ async function registerProvider(ctx, port) {
     m.limit = { context: info.context, output: info.outputLimit };
     m.cost = info.cost;
     m.status = "active";
-    m.enabled = true;
+    m.enabled = catalogModelAvailable(id);
     m.variants = info.variants;
     return m;
   });
@@ -2450,6 +2592,7 @@ export const DatabricksRpc = {
     setActiveAccount: { input: rpcSchema, output: rpcSchema },
     switchAccount: { input: rpcSchema, output: rpcSchema },
     refresh: { input: rpcSchema, output: rpcSchema },
+    probeModels: { input: rpcSchema, output: rpcSchema },
   },
 };
 
@@ -2498,8 +2641,9 @@ export default {
             for (const a of accounts) { invalidateToken(a); a._modelAccess = {}; a._needsLogin = false; a._needsLoginReason = ""; a._cooldownUntil = 0; a._cooldownReason = ""; }
             await refreshCliProfiles({ force: true }).catch(() => {});
             await refreshCatalog({ force: true }).catch(() => {});
-            return jsonSafe({ ok: true, accounts: accountsReport(), catalog: { count: catalog.models.length, source: catalog.source } });
+            return jsonSafe({ ok: true, accounts: accountsReport(), catalog: { count: catalog.models.length, source: catalog.source, disabled: Object.keys(catalog.disabled || {}).length } });
           },
+          probeModels: async (input) => jsonSafe(await probeModels({ concurrency: Number(input?.concurrency) || 4 })),
         });
       }
     } catch (e) {
@@ -2513,7 +2657,7 @@ export default {
 };
 
 export const __test = {
-  TRIAL_END_MS, trialEnded,
+  TRIAL_END_MS, trialEnded, catalogModelAvailable, classifyModelProbe,
   modelDisplayName, modelFamily, modelLimits, opencodeModelInfo, providerConfigObject,
   analyzeEvent, eventData, makeEventizer, bulkToChunkJSON, terminalOf, isErrorPayload, parseUsageFromText,
   upstreamTarget, accountBase, PRICING, FALLBACK_MODELS,
@@ -2527,6 +2671,15 @@ if (isMain) {
   if (args.includes("--list-models")) {
     quietLogs = true;
     refreshCatalog().then((models) => { for (const id of models) console.log(id); process.exit(0); }).catch(() => process.exit(1));
+  } else if (args.includes("--probe-models")) {
+    quietLogs = true;
+    (async () => {
+      await refreshCliProfiles({ force: true }).catch(() => {});
+      const cIdx = args.indexOf("--concurrency");
+      const r = await probeModels({ concurrency: cIdx >= 0 ? Number(args[cIdx + 1]) || 4 : 4 });
+      process.stdout.write(JSON.stringify(r, null, 2) + "\n");
+      process.exit(r.ok ? 0 : 1);
+    })().catch((e) => { console.error(String(e?.message || e)); process.exit(1); });
   } else if (args.includes("--emit-provider")) {
     quietLogs = true;
     refreshCatalog().then(() => {

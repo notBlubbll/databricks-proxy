@@ -88,6 +88,14 @@ ids is used before the first successful fetch.
   `high` variants (`reasoningEffort`, sent as `reasoning_effort`).
 - **Availability:** `/v1/models` and the MCP `list_models` tool include the
   accounts that can currently serve each model.
+- **Probe:** `POST /models/probe` (or `node index.js --probe-models`, RPC
+  `probeModels`) sends a tiny chat completion to every catalog model across all
+  accounts. Models that fail on every account (unapproved 403, deprecated, not
+  a chat model, ...) are stored in `.databricks-models.json` under `disabled`
+  with their reason; provider registration sets `enabled: false` for them and
+  `--emit-provider` writes `"disabled": true`. `/v1/models` entries carry
+  `available` and `disabled_reason`; `/status` shows `catalog.disabled` and
+  `catalog.disabledModels`.
 
 ## Local API
 
@@ -97,7 +105,8 @@ workspace hosts and masked credential hints, never full tokens.
 | Route | Purpose |
 | --- | --- |
 | `GET /healthz` | `databricks-proxy OK`. |
-| `GET /v1/models`, `GET /v1/models/<id>` | Model catalog with account availability. |
+| `GET /v1/models`, `GET /v1/models/<id>` | Model catalog with `available`, `disabled_reason` and account availability. |
+| `POST /models/probe` | Ping every catalog model across all accounts and persist the disabled list. |
 | `POST /v1/chat/completions`, `POST /v1/responses` | Streaming or non-streaming proxy calls. |
 | `GET /status` | Streams, retries, accounts, catalog, `trial: { endsAt, ended, label }`, recent errors and usage glance. |
 | `GET /accounts` | Accounts, active id, pins, default host (credentials masked). |
@@ -147,7 +156,8 @@ endpoint.
 
 The `gui/` panel (plugin.toml contract 1.15, id `databricks`) uses the server
 RPC `databricks.panel` with methods `status`, `usage`, `series`, `accounts`,
-`addAccount`, `logoutAccount`, `setActiveAccount`, `switchAccount`, `refresh`.
+`addAccount`, `logoutAccount`, `setActiveAccount`, `switchAccount`, `refresh`,
+`probeModels`.
 
 ## Configuration
 
@@ -190,6 +200,7 @@ prices for proprietary models; models without pricing show zero cost.
 node index.js                 # standalone server on 127.0.0.1:17341
 node index.js --list-models   # print catalog ids
 node index.js --emit-provider # print an OpenCode provider config JSON
+node index.js --probe-models  # ping every catalog model; persist the disabled list
 npm test                      # unit + HTTP + MCP + GUI tests against a mock upstream
 npm run leak-check            # no tokens, workspace hosts or numeric ids in the repo
 ```

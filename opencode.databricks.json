@@ -53,7 +53,8 @@
                 "reasoningEffort": "high"
               }
             }
-          ]
+          ],
+          "disabled": true
         },
         "system.ai.bge-large-en": {
           "name": "BGE Large EN",
@@ -97,7 +98,8 @@
                 "reasoningEffort": "high"
               }
             }
-          ]
+          ],
+          "disabled": true
         },
         "system.ai.claude-haiku-5-5": {
           "name": "Claude Haiku 5.5",
@@ -141,7 +143,8 @@
                 "reasoningEffort": "high"
               }
             }
-          ]
+          ],
+          "disabled": true
         },
         "system.ai.claude-opus-4-8": {
           "name": "Claude Opus 4.8",
@@ -185,7 +188,8 @@
                 "reasoningEffort": "high"
               }
             }
-          ]
+          ],
+          "disabled": true
         },
         "system.ai.claude-opus-5": {
           "name": "Claude Opus 5",
@@ -229,7 +233,8 @@
                 "reasoningEffort": "high"
               }
             }
-          ]
+          ],
+          "disabled": true
         },
         "system.ai.claude-opus-5-5": {
           "name": "Claude Opus 5.5",
@@ -273,7 +278,8 @@
                 "reasoningEffort": "high"
               }
             }
-          ]
+          ],
+          "disabled": true
         },
         "system.ai.claude-opus-5-6": {
           "name": "Claude Opus 5.6",
@@ -317,7 +323,8 @@
                 "reasoningEffort": "high"
               }
             }
-          ]
+          ],
+          "disabled": true
         },
         "system.ai.claude-sonnet-5": {
           "name": "Claude Sonnet 5",
@@ -361,7 +368,8 @@
                 "reasoningEffort": "high"
               }
             }
-          ]
+          ],
+          "disabled": true
         },
         "system.ai.claude-sonnet-5-5": {
           "name": "Claude Sonnet 5.5",
@@ -405,7 +413,8 @@
                 "reasoningEffort": "high"
               }
             }
-          ]
+          ],
+          "disabled": true
         },
         "system.ai.claude-sonnet-5-6": {
           "name": "Claude Sonnet 5.6",
@@ -449,7 +458,8 @@
                 "reasoningEffort": "high"
               }
             }
-          ]
+          ],
+          "disabled": true
         },
         "system.ai.deepseek-v4-1-flash-1017": {
           "name": "DeepSeek V4.1 Flash 1017",
@@ -493,7 +503,8 @@
                 "reasoningEffort": "high"
               }
             }
-          ]
+          ],
+          "disabled": true
         },
         "system.ai.deepseek-v4-1-flash-1017-fast": {
           "name": "DeepSeek V4.1 Flash 1017 Fast",
@@ -537,7 +548,8 @@
                 "reasoningEffort": "high"
               }
             }
-          ]
+          ],
+          "disabled": true
         },
         "system.ai.deepseek-v4-1-flash-1214": {
           "name": "DeepSeek V4.1 Flash 1214",
@@ -581,7 +593,8 @@
                 "reasoningEffort": "high"
               }
             }
-          ]
+          ],
+          "disabled": true
         },
         "system.ai.deepseek-v4-1-flash-1214-fast": {
           "name": "DeepSeek V4.1 Flash 1214 Fast",
@@ -625,7 +638,8 @@
                 "reasoningEffort": "high"
               }
             }
-          ]
+          ],
+          "disabled": true
         },
         "system.ai.gemini-3-5-flash": {
           "name": "Gemini 3.5 Flash",
@@ -669,7 +683,8 @@
                 "reasoningEffort": "high"
               }
             }
-          ]
+          ],
+          "disabled": true
         },
         "system.ai.gemini-3-6-flash": {
           "name": "Gemini 3.6 Flash",
@@ -713,7 +728,8 @@
                 "reasoningEffort": "high"
               }
             }
-          ]
+          ],
+          "disabled": true
         },
         "system.ai.gemini-3-7-flash": {
           "name": "Gemini 3.7 Flash",
@@ -757,7 +773,8 @@
                 "reasoningEffort": "high"
               }
             }
-          ]
+          ],
+          "disabled": true
         },
         "system.ai.gemini-3-8-flash": {
           "name": "Gemini 3.8 Flash",
@@ -801,7 +818,8 @@
                 "reasoningEffort": "high"
               }
             }
-          ]
+          ],
+          "disabled": true
         },
         "system.ai.gemini-4-argon": {
           "name": "Gemini 4 Argon",
@@ -845,7 +863,8 @@
                 "reasoningEffort": "high"
               }
             }
-          ]
+          ],
+          "disabled": true
         },
         "system.ai.gemini-4-carbon": {
           "name": "Gemini 4 Carbon",
@@ -889,7 +908,8 @@
                 "reasoningEffort": "high"
               }
             }
-          ]
+          ],
+          "disabled": true
         },
         "system.ai.gemini-4-hydrogen": {
           "name": "Gemini 4 Hydrogen",
@@ -933,7 +953,8 @@
                 "reasoningEffort": "high"
               }
             }
-          ]
+          ],
+          "disabled": true
         },
         "system.ai.gemini-4-neon": {
           "name": "Gemini 4 Neon",
@@ -977,7 +998,8 @@
                 "reasoningEffort": "high"
               }
             }
-          ]
+          ],
+          "disabled": true
         },
         "system.ai.gemini-helium": {
           "name": "Gemini Helium",
@@ -1021,7 +1043,8 @@
                 "reasoningEffort": "high"
               }
             }
-          ]
+          ],
+          "disabled": true
         },
         "system.ai.gemma-3-12b": {
           "name": "Gemma 3 12B",
@@ -1109,7 +1132,8 @@
                 "reasoningEffort": "high"
               }
             }
-          ]
+          ],
+          "disabled": true
         },
         "system.ai.glm-5-3": {
           "name": "GLM 5.3",
@@ -1153,7 +1177,8 @@
                 "reasoningEffort": "high"
               }
             }
-          ]
+          ],
+          "disabled": true
         },
         "system.ai.glm-5-3-flash": {
           "name": "GLM 5.3 Flash",
@@ -1197,7 +1222,8 @@
                 "reasoningEffort": "high"
               }
             }
-          ]
+          ],
+          "disabled": true
         },
         "system.ai.glm-5-4": {
           "name": "GLM 5.4",
@@ -1241,7 +1267,8 @@
                 "reasoningEffort": "high"
               }
             }
-          ]
+          ],
+          "disabled": true
         },
         "system.ai.gpt-5-6-luna": {
           "name": "GPT-5.6 Luna",
@@ -1285,7 +1312,8 @@
                 "reasoningEffort": "high"
               }
             }
-          ]
+          ],
+          "disabled": true
         },
         "system.ai.gpt-5-6-sol": {
           "name": "GPT-5.6 Sol",
@@ -1329,7 +1357,8 @@
                 "reasoningEffort": "high"
               }
             }
-          ]
+          ],
+          "disabled": true
         },
         "system.ai.gpt-5-6-terra": {
           "name": "GPT-5.6 Terra",
@@ -1373,7 +1402,8 @@
                 "reasoningEffort": "high"
               }
             }
-          ]
+          ],
+          "disabled": true
         },
         "system.ai.gpt-6-1-sol": {
           "name": "GPT-6.1 Sol",
@@ -1417,7 +1447,8 @@
                 "reasoningEffort": "high"
               }
             }
-          ]
+          ],
+          "disabled": true
         },
         "system.ai.gpt-6-1-terra": {
           "name": "GPT-6.1 Terra",
@@ -1461,7 +1492,8 @@
                 "reasoningEffort": "high"
               }
             }
-          ]
+          ],
+          "disabled": true
         },
         "system.ai.gpt-6-2-astra": {
           "name": "GPT-6.2 Astra",
@@ -1505,7 +1537,8 @@
                 "reasoningEffort": "high"
               }
             }
-          ]
+          ],
+          "disabled": true
         },
         "system.ai.gpt-6-2-sol": {
           "name": "GPT-6.2 Sol",
@@ -1549,7 +1582,8 @@
                 "reasoningEffort": "high"
               }
             }
-          ]
+          ],
+          "disabled": true
         },
         "system.ai.gpt-6-3-astra": {
           "name": "GPT-6.3 Astra",
@@ -1593,7 +1627,8 @@
                 "reasoningEffort": "high"
               }
             }
-          ]
+          ],
+          "disabled": true
         },
         "system.ai.gpt-6-astra": {
           "name": "GPT-6 Astra",
@@ -1637,7 +1672,8 @@
                 "reasoningEffort": "high"
               }
             }
-          ]
+          ],
+          "disabled": true
         },
         "system.ai.gpt-6-luna": {
           "name": "GPT-6 Luna",
@@ -1681,7 +1717,8 @@
                 "reasoningEffort": "high"
               }
             }
-          ]
+          ],
+          "disabled": true
         },
         "system.ai.gpt-6-sol": {
           "name": "GPT-6 Sol",
@@ -1725,7 +1762,8 @@
                 "reasoningEffort": "high"
               }
             }
-          ]
+          ],
+          "disabled": true
         },
         "system.ai.gpt-oss-120b": {
           "name": "GPT-OSS 120B",
@@ -1857,7 +1895,8 @@
                 "reasoningEffort": "high"
               }
             }
-          ]
+          ],
+          "disabled": true
         },
         "system.ai.grok-4-7": {
           "name": "Grok 4.7",
@@ -1901,7 +1940,8 @@
                 "reasoningEffort": "high"
               }
             }
-          ]
+          ],
+          "disabled": true
         },
         "system.ai.gte-large-en": {
           "name": "GTE Large EN",
@@ -1945,7 +1985,8 @@
                 "reasoningEffort": "high"
               }
             }
-          ]
+          ],
+          "disabled": true
         },
         "system.ai.kimi-k3": {
           "name": "Kimi K3",
@@ -1989,7 +2030,8 @@
                 "reasoningEffort": "high"
               }
             }
-          ]
+          ],
+          "disabled": true
         },
         "system.ai.kimi-k3-1-pro": {
           "name": "Kimi K3.1 Pro",
@@ -2033,7 +2075,8 @@
                 "reasoningEffort": "high"
               }
             }
-          ]
+          ],
+          "disabled": true
         },
         "system.ai.kimi-k3-1-pro-fast": {
           "name": "Kimi K3.1 Pro Fast",
@@ -2077,7 +2120,8 @@
                 "reasoningEffort": "high"
               }
             }
-          ]
+          ],
+          "disabled": true
         },
         "system.ai.llama-4-maverick": {
           "name": "Llama 4 Maverick",
@@ -2165,7 +2209,8 @@
                 "reasoningEffort": "high"
               }
             }
-          ]
+          ],
+          "disabled": true
         },
         "system.ai.meta-llama-3-3-70b-instruct": {
           "name": "Meta Llama 3.3 70B Instruct",
@@ -2253,7 +2298,8 @@
                 "reasoningEffort": "high"
               }
             }
-          ]
+          ],
+          "disabled": true
         },
         "system.ai.qwen3-next-80b-a3b-instruct": {
           "name": "Qwen3 Next 80B A3B Instruct",

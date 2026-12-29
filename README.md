@@ -87,6 +87,14 @@ Each account is one workspace login in `accounts.json` (git-ignored):
   lists them once the provider is loaded.
 - Models are registered with `low` / `medium` / `high` reasoning variants
   (`reasoningEffort`, sent upstream as `reasoning_effort`).
+- **Working models only:** `node index.js --probe-models` (or
+  `POST /models/probe`) pings every catalog model with a tiny chat completion
+  across all accounts and records the ones that fail — unapproved
+  (`403 ... disabled for your workspace`), deprecated, or not a chat model — in
+  `.databricks-models.json`. Disabled models are registered with
+  `enabled: false` / `"disabled": true`, so the picker only shows working
+  models; `/v1/models` and MCP `list_models` report `available` and
+  `disabled_reason`.
 
 ## Trial end date
 
