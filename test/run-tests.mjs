@@ -60,6 +60,7 @@ function startMock() {
           "system.ai.gpt-oss-120b", "system.ai.test-model", "system.ai.disabled-one", "system.ai.flaky-503",
           "system.ai.ratelimit", "system.ai.badstream", "system.ai.nofinish", "system.ai.inband", "system.ai.responses-test",
           "system.ai.unapproved", "system.ai.deprecated", "system.ai.gemma-3-12b", "system.ai.qwen3-next-80b-a3b-instruct",
+          "system.ai.llama-4-maverick",
         ].map((id) => ({ id, object: "model", owned_by: "databricks" })),
       });
     }
@@ -73,6 +74,9 @@ function startMock() {
     const cap = body && (Number.isFinite(body.max_tokens) ? body.max_tokens : Number.isFinite(body.max_completion_tokens) ? body.max_completion_tokens : Number.isFinite(body.max_output_tokens) ? body.max_output_tokens : null);
     if (MAX_OUT[model] && cap != null && cap > MAX_OUT[model]) {
       return json(400, { error_code: "BAD_REQUEST", message: `max_tokens (${cap}) cannot exceed ${MAX_OUT[model]}. Please reduce the length of max output tokens generated.` });
+    }
+    if (model === "system.ai.llama-4-maverick" && Array.isArray(body?.tools) && /"pattern"\s*:\s*"\^/.test(JSON.stringify(body.tools))) {
+      return json(400, { error_code: "BAD_REQUEST", message: "{\"error\":\"Invalid JSON schema - the \\\"pattern\\\" keyword is not supported\"}" });
     }
     if (req.url.includes("/responses")) {
       res.writeHead(200, { "content-type": "text/event-stream" });
@@ -601,12 +605,42 @@ await test("output token caps are clamped to each model's real max_output_tokens
   assert.equal(models.data.find((m) => m.id === "system.ai.qwen3-next-80b-a3b-instruct").max_output_tokens, 10000);
 });
 
+await test("tool schema \"pattern\" keywords are stripped so models that reject them still answer", async () => {
+  const tools = [{
+    type: "function",
+    function: {
+      name: "t", description: "d",
+      parameters: {
+        type: "object",
+        properties: {
+          x: { type: "string", pattern: "^[a-z]+$" },
+          pattern: { type: "string" },
+          nested: { type: "array", items: { type: "object", properties: { y: { type: "string", pattern: "\\d+" } } } },
+        },
+        required: ["x"],
+      },
+    },
+  }];
+  const r = await post("/v1/chat/completions", { model: "system.ai.llama-4-maverick", max_tokens: 16, messages: [{ role: "user", content: "hi" }], tools });
+  assert.equal(r.status, 200);
+  const last = mock.state.requests[mock.state.requests.length - 1];
+  const params = last.body.tools[0].function.parameters;
+  assert.equal(params.properties.x.pattern, undefined);
+  assert.equal(params.properties.nested.items.properties.y.pattern, undefined);
+  assert.deepEqual(params.properties.pattern, { type: "string" }, "a property literally named pattern survives");
+  // gpt-oss-120b accepts pattern; it is stripped anyway (harmless) and still answers.
+  const r2 = await post("/v1/chat/completions", { model: "system.ai.gpt-oss-120b", max_tokens: 16, messages: [{ role: "user", content: "hi" }], tools });
+  assert.equal(r2.status, 200);
+  const last2 = mock.state.requests[mock.state.requests.length - 1];
+  assert.equal(last2.body.tools[0].function.parameters.properties.x.pattern, undefined);
+});
+
 await test("POST /models/probe pings every model and disables unapproved/deprecated ones", async () => {
   await post("/accounts", { refresh: true });
   const r = await post("/models/probe", {});
   assert.equal(r.status, 200);
   assert.equal(r.json.ok, true);
-  assert.equal(r.json.probed, 13);
+  assert.equal(r.json.probed, 14);
   assert.ok(r.json.working.includes("system.ai.gpt-oss-120b"));
   assert.ok(r.json.working.includes("system.ai.test-model"));
   assert.ok(r.json.working.includes("system.ai.disabled-one"), "works on the second account");

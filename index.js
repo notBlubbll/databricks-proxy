@@ -1279,6 +1279,57 @@ function catalogModelsSync() {
 }
 
 // ===========================================================================
+// ---- tool schema sanitizer --------------------------------------------------
+// Databricks validates tool JSON schemas; some backing models (e.g.
+// llama-4-maverick) reject the "pattern" keyword with
+//   Invalid JSON schema - the "pattern" keyword is not supported
+// while others accept it. Strip "pattern" recursively from every tool schema
+// before forwarding. Property names under `properties` / `definitions` are kept.
+// ===========================================================================
+function stripPatternKeyword(schema, stats) {
+  if (Array.isArray(schema)) {
+    for (const s of schema) stripPatternKeyword(s, stats);
+    return;
+  }
+  if (!schema || typeof schema !== "object") return;
+  if (Object.prototype.hasOwnProperty.call(schema, "pattern")) {
+    delete schema.pattern;
+    stats.pattern = (stats.pattern || 0) + 1;
+  }
+  for (const key of ["properties", "definitions", "$defs", "dependentSchemas", "dependencies"]) {
+    const m = schema[key];
+    if (m && typeof m === "object" && !Array.isArray(m)) {
+      for (const v of Object.values(m)) stripPatternKeyword(v, stats);
+    }
+  }
+  for (const key of ["items", "prefixItems", "additionalProperties", "additionalItems", "anyOf", "oneOf", "allOf", "not", "if", "then", "else", "contains", "propertyNames", "unevaluatedProperties", "unevaluatedItems", "contentSchema"]) {
+    if (schema[key] !== undefined) stripPatternKeyword(schema[key], stats);
+  }
+}
+function sanitizeToolSchemas(reqJson) {
+  const stats = {};
+  if (!reqJson || typeof reqJson !== "object") return stats;
+  if (Array.isArray(reqJson.tools)) {
+    for (const t of reqJson.tools) {
+      if (!t || typeof t !== "object") continue;
+      if (t.function && typeof t.function === "object") stripPatternKeyword(t.function.parameters, stats);
+      if (t.parameters !== undefined) stripPatternKeyword(t.parameters, stats);
+    }
+  }
+  if (Array.isArray(reqJson.functions)) {
+    for (const f of reqJson.functions) if (f && typeof f === "object") stripPatternKeyword(f.parameters, stats);
+  }
+  if (reqJson.response_format && typeof reqJson.response_format === "object") {
+    if (reqJson.response_format.json_schema && reqJson.response_format.json_schema.schema) stripPatternKeyword(reqJson.response_format.json_schema.schema, stats);
+    if (reqJson.response_format.schema) stripPatternKeyword(reqJson.response_format.schema, stats);
+  }
+  if (reqJson.text && typeof reqJson.text === "object" && reqJson.text.format && typeof reqJson.text.format === "object" && reqJson.text.format.schema) {
+    stripPatternKeyword(reqJson.text.format.schema, stats);
+  }
+  return stats;
+}
+
+// ===========================================================================
 // ---- SSE eventizer and schema mirror ---------------------------------------
 // Splits a byte stream into raw SSE events and mirrors the lenient
 // openai-compatible-chat chunk schema so a malformed event never reaches the
@@ -2423,6 +2474,16 @@ async function handle(req, res) {
       log(`clamped output tokens for ${model} to ${maxOut}`);
     }
   }
+  // Strip "pattern" from tool schemas: some models reject it
+  // ("Invalid JSON schema - the \"pattern\" keyword is not supported").
+  if (reqJson && typeof reqJson === "object" && !Array.isArray(reqJson)) {
+    const stats = sanitizeToolSchemas(reqJson);
+    const removed = Object.values(stats).reduce((a, b) => a + b, 0);
+    if (removed > 0) {
+      rawBody = Buffer.from(JSON.stringify(reqJson), "utf8");
+      log(`stripped ${removed} "pattern" keyword(s) from tool schemas for ${model}`);
+    }
+  }
 
   const sessionId = String(req.headers["x-opencode-session-id"] || req.headers["x-opencode-session"] || req.headers["x-session-id"] || "") || null;
   proxyState.reqSeq = (proxyState.reqSeq || 0) + 1;
@@ -2703,6 +2764,7 @@ export default {
 export const __test = {
   TRIAL_END_MS, trialEnded, catalogModelAvailable, classifyModelProbe,
   modelDisplayName, modelFamily, modelLimits, modelOutputLimit, opencodeModelInfo, providerConfigObject,
+  sanitizeToolSchemas, stripPatternKeyword,
   analyzeEvent, eventData, makeEventizer, bulkToChunkJSON, terminalOf, isErrorPayload, parseUsageFromText,
   upstreamTarget, accountBase, PRICING, FALLBACK_MODELS,
 };

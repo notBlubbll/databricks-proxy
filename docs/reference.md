@@ -88,6 +88,13 @@ ids is used before the first successful fetch.
   `high` variants (`reasoningEffort`, sent as `reasoning_effort`).
 - **Availability:** `/v1/models` and the MCP `list_models` tool include the
   accounts that can currently serve each model.
+- **Tool schemas:** some backing models (e.g. `llama-4-maverick`) reject the
+  JSON Schema `pattern` keyword in tool definitions with `Invalid JSON schema -
+  the "pattern" keyword is not supported`, while others accept it. The proxy
+  strips `pattern` recursively from `tools[].function.parameters`,
+  `functions[]`, `response_format.json_schema.schema` and `text.format.schema`
+  before forwarding (property names under `properties` are preserved) and logs
+  `stripped N "pattern" keyword(s) from tool schemas for <model>`.
 - **Output limits:** Databricks rejects `max_tokens` above a model's
   `max_output_tokens` (`max_tokens (32768) cannot exceed 25000`). The provider
   advertises the measured limits — 25000 for `gpt-oss-120b`, `gpt-oss-20b`,

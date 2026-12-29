@@ -87,6 +87,11 @@ Each account is one workspace login in `accounts.json` (git-ignored):
   lists them once the provider is loaded.
 - Models are registered with `low` / `medium` / `high` reasoning variants
   (`reasoningEffort`, sent upstream as `reasoning_effort`).
+- **Tool schema compatibility:** JSON Schema `pattern` keywords are stripped
+  from tool definitions before forwarding — some Databricks-backed models
+  (e.g. `llama-4-maverick`) reject them with `Invalid JSON schema - the
+  "pattern" keyword is not supported` (a property literally named `pattern` is
+  kept).
 - **Output limits:** each model advertises Databricks' real `max_output_tokens`
   (`gpt-oss-120b`, `gpt-oss-20b`, `qwen35-122b-a10b`: 25000;
   `qwen3-next-80b-a3b-instruct`: 10000; `gemma-3-12b`, `llama-4-maverick`,
