@@ -88,6 +88,15 @@ ids is used before the first successful fetch.
   `high` variants (`reasoningEffort`, sent as `reasoning_effort`).
 - **Availability:** `/v1/models` and the MCP `list_models` tool include the
   accounts that can currently serve each model.
+- **Output limits:** Databricks rejects `max_tokens` above a model's
+  `max_output_tokens` (`max_tokens (32768) cannot exceed 25000`). The provider
+  advertises the measured limits — 25000 for `gpt-oss-120b`, `gpt-oss-20b`,
+  `qwen35-122b-a10b` (and DeepSeek V4.1 Flash), 10000 for
+  `qwen3-next-80b-a3b-instruct`, 8192 for `gemma-3-12b`, `llama-4-maverick` and
+  `meta-llama-3.x`, 8192 as the safe default — and the proxy clamps
+  `max_tokens` / `max_completion_tokens` / `max_output_tokens` to that limit
+  before forwarding (MCP `chat` clamps too). `/v1/models` reports
+  `max_output_tokens`.
 - **Probe:** `POST /models/probe` (or `node index.js --probe-models`, RPC
   `probeModels`) sends a tiny chat completion to every catalog model across all
   accounts. Models that fail on every account (unapproved 403, deprecated, not

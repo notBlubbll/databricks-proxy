@@ -32,7 +32,7 @@
           },
           "limit": {
             "context": 131072,
-            "output": 32768
+            "output": 8192
           },
           "variants": [
             {
@@ -77,7 +77,7 @@
           },
           "limit": {
             "context": 131072,
-            "output": 32768
+            "output": 8192
           },
           "variants": [
             {
@@ -122,7 +122,7 @@
           },
           "limit": {
             "context": 200000,
-            "output": 32768
+            "output": 8192
           },
           "variants": [
             {
@@ -167,7 +167,7 @@
           },
           "limit": {
             "context": 200000,
-            "output": 32768
+            "output": 8192
           },
           "variants": [
             {
@@ -212,7 +212,7 @@
           },
           "limit": {
             "context": 200000,
-            "output": 32768
+            "output": 8192
           },
           "variants": [
             {
@@ -257,7 +257,7 @@
           },
           "limit": {
             "context": 200000,
-            "output": 32768
+            "output": 8192
           },
           "variants": [
             {
@@ -302,7 +302,7 @@
           },
           "limit": {
             "context": 200000,
-            "output": 32768
+            "output": 8192
           },
           "variants": [
             {
@@ -347,7 +347,7 @@
           },
           "limit": {
             "context": 200000,
-            "output": 32768
+            "output": 8192
           },
           "variants": [
             {
@@ -392,7 +392,7 @@
           },
           "limit": {
             "context": 200000,
-            "output": 32768
+            "output": 8192
           },
           "variants": [
             {
@@ -437,7 +437,7 @@
           },
           "limit": {
             "context": 200000,
-            "output": 32768
+            "output": 8192
           },
           "variants": [
             {
@@ -482,7 +482,7 @@
           },
           "limit": {
             "context": 163840,
-            "output": 32768
+            "output": 25000
           },
           "variants": [
             {
@@ -527,7 +527,7 @@
           },
           "limit": {
             "context": 163840,
-            "output": 32768
+            "output": 25000
           },
           "variants": [
             {
@@ -572,7 +572,7 @@
           },
           "limit": {
             "context": 163840,
-            "output": 32768
+            "output": 25000
           },
           "variants": [
             {
@@ -617,7 +617,7 @@
           },
           "limit": {
             "context": 163840,
-            "output": 32768
+            "output": 25000
           },
           "variants": [
             {
@@ -662,7 +662,7 @@
           },
           "limit": {
             "context": 200000,
-            "output": 32768
+            "output": 8192
           },
           "variants": [
             {
@@ -707,7 +707,7 @@
           },
           "limit": {
             "context": 200000,
-            "output": 32768
+            "output": 8192
           },
           "variants": [
             {
@@ -752,7 +752,7 @@
           },
           "limit": {
             "context": 200000,
-            "output": 32768
+            "output": 8192
           },
           "variants": [
             {
@@ -797,7 +797,7 @@
           },
           "limit": {
             "context": 200000,
-            "output": 32768
+            "output": 8192
           },
           "variants": [
             {
@@ -842,7 +842,7 @@
           },
           "limit": {
             "context": 200000,
-            "output": 32768
+            "output": 8192
           },
           "variants": [
             {
@@ -887,7 +887,7 @@
           },
           "limit": {
             "context": 200000,
-            "output": 32768
+            "output": 8192
           },
           "variants": [
             {
@@ -932,7 +932,7 @@
           },
           "limit": {
             "context": 200000,
-            "output": 32768
+            "output": 8192
           },
           "variants": [
             {
@@ -977,7 +977,7 @@
           },
           "limit": {
             "context": 200000,
-            "output": 32768
+            "output": 8192
           },
           "variants": [
             {
@@ -1022,7 +1022,7 @@
           },
           "limit": {
             "context": 200000,
-            "output": 32768
+            "output": 8192
           },
           "variants": [
             {
@@ -1067,7 +1067,7 @@
           },
           "limit": {
             "context": 131072,
-            "output": 32768
+            "output": 8192
           },
           "variants": [
             {
@@ -1111,7 +1111,7 @@
           },
           "limit": {
             "context": 131072,
-            "output": 32768
+            "output": 8192
           },
           "variants": [
             {
@@ -1156,7 +1156,7 @@
           },
           "limit": {
             "context": 131072,
-            "output": 32768
+            "output": 8192
           },
           "variants": [
             {
@@ -1201,7 +1201,7 @@
           },
           "limit": {
             "context": 131072,
-            "output": 32768
+            "output": 8192
           },
           "variants": [
             {
@@ -1246,7 +1246,7 @@
           },
           "limit": {
             "context": 131072,
-            "output": 32768
+            "output": 8192
           },
           "variants": [
             {
@@ -1291,7 +1291,7 @@
           },
           "limit": {
             "context": 200000,
-            "output": 32768
+            "output": 8192
           },
           "variants": [
             {
@@ -1336,7 +1336,7 @@
           },
           "limit": {
             "context": 200000,
-            "output": 32768
+            "output": 8192
           },
           "variants": [
             {
@@ -1381,7 +1381,7 @@
           },
           "limit": {
             "context": 200000,
-            "output": 32768
+            "output": 8192
           },
           "variants": [
             {
@@ -1426,7 +1426,7 @@
           },
           "limit": {
             "context": 200000,
-            "output": 32768
+            "output": 8192
           },
           "variants": [
             {
@@ -1471,7 +1471,7 @@
           },
           "limit": {
             "context": 200000,
-            "output": 32768
+            "output": 8192
           },
           "variants": [
             {
@@ -1516,7 +1516,7 @@
           },
           "limit": {
             "context": 200000,
-            "output": 32768
+            "output": 8192
           },
           "variants": [
             {
@@ -1561,7 +1561,7 @@
           },
           "limit": {
             "context": 200000,
-            "output": 32768
+            "output": 8192
           },
           "variants": [
             {
@@ -1606,7 +1606,7 @@
           },
           "limit": {
             "context": 200000,
-            "output": 32768
+            "output": 8192
           },
           "variants": [
             {
@@ -1651,7 +1651,7 @@
           },
           "limit": {
             "context": 200000,
-            "output": 32768
+            "output": 8192
           },
           "variants": [
             {
@@ -1696,7 +1696,7 @@
           },
           "limit": {
             "context": 200000,
-            "output": 32768
+            "output": 8192
           },
           "variants": [
             {
@@ -1741,7 +1741,7 @@
           },
           "limit": {
             "context": 200000,
-            "output": 32768
+            "output": 8192
           },
           "variants": [
             {
@@ -1786,7 +1786,7 @@
           },
           "limit": {
             "context": 131072,
-            "output": 32768
+            "output": 25000
           },
           "variants": [
             {
@@ -1830,7 +1830,7 @@
           },
           "limit": {
             "context": 131072,
-            "output": 32768
+            "output": 25000
           },
           "variants": [
             {
@@ -1874,7 +1874,7 @@
           },
           "limit": {
             "context": 131072,
-            "output": 32768
+            "output": 8192
           },
           "variants": [
             {
@@ -1919,7 +1919,7 @@
           },
           "limit": {
             "context": 131072,
-            "output": 32768
+            "output": 8192
           },
           "variants": [
             {
@@ -1964,7 +1964,7 @@
           },
           "limit": {
             "context": 131072,
-            "output": 32768
+            "output": 8192
           },
           "variants": [
             {
@@ -2009,7 +2009,7 @@
           },
           "limit": {
             "context": 131072,
-            "output": 32768
+            "output": 8192
           },
           "variants": [
             {
@@ -2054,7 +2054,7 @@
           },
           "limit": {
             "context": 131072,
-            "output": 32768
+            "output": 8192
           },
           "variants": [
             {
@@ -2099,7 +2099,7 @@
           },
           "limit": {
             "context": 131072,
-            "output": 32768
+            "output": 8192
           },
           "variants": [
             {
@@ -2144,7 +2144,7 @@
           },
           "limit": {
             "context": 131072,
-            "output": 32768
+            "output": 8192
           },
           "variants": [
             {
@@ -2188,7 +2188,7 @@
           },
           "limit": {
             "context": 131072,
-            "output": 32768
+            "output": 8192
           },
           "variants": [
             {
@@ -2233,7 +2233,7 @@
           },
           "limit": {
             "context": 131072,
-            "output": 32768
+            "output": 8192
           },
           "variants": [
             {
@@ -2277,7 +2277,7 @@
           },
           "limit": {
             "context": 131072,
-            "output": 32768
+            "output": 8192
           },
           "variants": [
             {
@@ -2322,7 +2322,7 @@
           },
           "limit": {
             "context": 262144,
-            "output": 32768
+            "output": 10000
           },
           "variants": [
             {
@@ -2366,7 +2366,7 @@
           },
           "limit": {
             "context": 131072,
-            "output": 32768
+            "output": 25000
           },
           "variants": [
             {

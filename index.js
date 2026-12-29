@@ -1028,14 +1028,41 @@ function modelFamily(id) {
   if (/(gpt|openai)/.test(s)) return "gpt";
   return "other";
 }
+// Databricks rejects max_tokens above a model's max_output_tokens
+// ("max_tokens (32768) cannot exceed 25000"). Measured limits (probed live):
+//   gpt-oss-120b / gpt-oss-20b / qwen35-122b-a10b / deepseek-v4.1-flash: 25000
+//   gemma-3-12b / llama-4-maverick / meta-llama-3.x: 8192
+//   qwen3-next-80b-a3b-instruct: 10000
+// Anything unknown gets the safe default 8192.
+const MODEL_OUTPUT_LIMITS = {
+  "gpt-oss-120b": 25000,
+  "gpt-20b": 25000,
+  "gpt-oss-20b": 25000,
+  "qwen35-122b-a10b": 25000,
+  "qwen3-next-80b-a3b-instruct": 10000,
+  "gemma-3-12b": 8192,
+  "llama-4-maverick": 8192,
+  "meta-llama-3-3-70b-instruct": 8192,
+  "meta-llama-3-1-8b-instruct": 8192,
+  "deepseek-v4-1-flash-1214": 25000,
+  "deepseek-v4-1-flash-1214-fast": 25000,
+  "deepseek-v4-1-flash-1017": 25000,
+  "deepseek-v4-1-flash-1017-fast": 25000,
+};
+const MODEL_OUTPUT_DEFAULT = 8192;
+function modelOutputLimit(id) {
+  const key = String(id || "").replace(/^system\.ai\./, "").replace(/^databricks-/, "").toLowerCase();
+  const v = MODEL_OUTPUT_LIMITS[key];
+  return Number.isFinite(v) ? v : MODEL_OUTPUT_DEFAULT;
+}
 function modelLimits(id) {
   const f = modelFamily(id);
   const s = String(id || "").toLowerCase();
-  if (f === "gpt" && s.includes("gpt-oss")) return { context: 131072, output: 32768 };
-  if (f === "claude" || f === "gemini" || f === "gpt") return { context: 200000, output: 32768 };
-  if (f === "qwen" && s.includes("qwen3-next")) return { context: 262144, output: 32768 };
-  if (f === "deepseek") return { context: 163840, output: 32768 };
-  return { context: 131072, output: 32768 };
+  let context = 131072;
+  if (f === "claude" || f === "gemini" || f === "gpt") context = s.includes("gpt-oss") ? 131072 : 200000;
+  else if (f === "qwen" && s.includes("qwen3-next")) context = 262144;
+  else if (f === "deepseek") context = 163840;
+  return { context, output: modelOutputLimit(id) };
 }
 function opencodeCostFor(id) {
   const p = pricingFor(id);
@@ -1686,6 +1713,7 @@ async function callModelChat({ model, prompt, system = "", max_tokens = 1024, te
   const messages = [];
   if (system) messages.push({ role: "system", content: system });
   messages.push({ role: "user", content: prompt });
+  max_tokens = Math.min(Math.max(1, Number(max_tokens) || 1024), modelOutputLimit(model));
   const body = { model, messages, max_tokens, stream: false };
   if (Number.isFinite(Number(temperature))) body.temperature = Number(temperature);
   const rawBody = Buffer.from(JSON.stringify(body), "utf8");
@@ -2323,7 +2351,7 @@ async function handle(req, res) {
         const lim = modelLimits(id);
         return {
           id, object: "model", created: 0, owned_by: "databricks",
-          name: info.name, family: info.family, context_length: lim.context,
+          name: info.name, family: info.family, context_length: lim.context, max_output_tokens: lim.output,
           available: catalogModelAvailable(id),
           disabled_reason: (catalog.disabled && catalog.disabled[id]) || null,
           accounts: accounts.filter((a) => !a._modelAccess || a._modelAccess[id] !== "disabled").map((a) => a.id),
@@ -2337,7 +2365,7 @@ async function handle(req, res) {
     if (!ids.includes(id)) return sendJson(res, 404, { error: { message: `unknown model ${id}`, type: "invalid_request_error", code: "model_not_found" } });
     const info = opencodeModelInfo(id);
     const lim = modelLimits(id);
-    return sendJson(res, 200, { id, object: "model", created: 0, owned_by: "databricks", name: info.name, family: info.family, context_length: lim.context, available: catalogModelAvailable(id), disabled_reason: (catalog.disabled && catalog.disabled[id]) || null, accounts: accounts.filter((a) => !a._modelAccess || a._modelAccess[id] !== "disabled").map((a) => a.id) });
+    return sendJson(res, 200, { id, object: "model", created: 0, owned_by: "databricks", name: info.name, family: info.family, context_length: lim.context, max_output_tokens: lim.output, available: catalogModelAvailable(id), disabled_reason: (catalog.disabled && catalog.disabled[id]) || null, accounts: accounts.filter((a) => !a._modelAccess || a._modelAccess[id] !== "disabled").map((a) => a.id) });
   }
   if (pathname === "/models/probe" || pathname === "/models/probe/") {
     if (req.method !== "POST") return sendJson(res, 405, { error: "method not allowed" });
@@ -2377,6 +2405,22 @@ async function handle(req, res) {
     if (reqJson.stream_options.include_usage !== true) {
       reqJson.stream_options.include_usage = true;
       rawBody = Buffer.from(JSON.stringify(reqJson), "utf8");
+    }
+  }
+  // Clamp output-token caps to the model's real limit: Databricks rejects
+  // max_tokens above max_output_tokens ("max_tokens (32768) cannot exceed 25000").
+  if (reqJson && typeof reqJson === "object" && !Array.isArray(reqJson) && model && model !== "?") {
+    const maxOut = modelOutputLimit(model);
+    let clamped = false;
+    for (const key of ["max_tokens", "max_completion_tokens", "max_output_tokens"]) {
+      if (Number.isFinite(reqJson[key]) && reqJson[key] > maxOut) {
+        reqJson[key] = maxOut;
+        clamped = true;
+      }
+    }
+    if (clamped) {
+      rawBody = Buffer.from(JSON.stringify(reqJson), "utf8");
+      log(`clamped output tokens for ${model} to ${maxOut}`);
     }
   }
 
@@ -2658,7 +2702,7 @@ export default {
 
 export const __test = {
   TRIAL_END_MS, trialEnded, catalogModelAvailable, classifyModelProbe,
-  modelDisplayName, modelFamily, modelLimits, opencodeModelInfo, providerConfigObject,
+  modelDisplayName, modelFamily, modelLimits, modelOutputLimit, opencodeModelInfo, providerConfigObject,
   analyzeEvent, eventData, makeEventizer, bulkToChunkJSON, terminalOf, isErrorPayload, parseUsageFromText,
   upstreamTarget, accountBase, PRICING, FALLBACK_MODELS,
 };

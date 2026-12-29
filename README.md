@@ -87,6 +87,12 @@ Each account is one workspace login in `accounts.json` (git-ignored):
   lists them once the provider is loaded.
 - Models are registered with `low` / `medium` / `high` reasoning variants
   (`reasoningEffort`, sent upstream as `reasoning_effort`).
+- **Output limits:** each model advertises Databricks' real `max_output_tokens`
+  (`gpt-oss-120b`, `gpt-oss-20b`, `qwen35-122b-a10b`: 25000;
+  `qwen3-next-80b-a3b-instruct`: 10000; `gemma-3-12b`, `llama-4-maverick`,
+  `meta-llama-3-3-70b-instruct`: 8192) so OpenCode never asks for more than the
+  endpoint accepts; the proxy also clamps `max_tokens` / `max_completion_tokens`
+  / `max_output_tokens` to that limit before forwarding.
 - **Working models only:** `node index.js --probe-models` (or
   `POST /models/probe`) pings every catalog model with a tiny chat completion
   across all accounts and records the ones that fail — unapproved

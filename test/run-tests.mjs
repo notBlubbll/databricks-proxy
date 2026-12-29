@@ -59,7 +59,7 @@ function startMock() {
         data: [
           "system.ai.gpt-oss-120b", "system.ai.test-model", "system.ai.disabled-one", "system.ai.flaky-503",
           "system.ai.ratelimit", "system.ai.badstream", "system.ai.nofinish", "system.ai.inband", "system.ai.responses-test",
-          "system.ai.unapproved", "system.ai.deprecated",
+          "system.ai.unapproved", "system.ai.deprecated", "system.ai.gemma-3-12b", "system.ai.qwen3-next-80b-a3b-instruct",
         ].map((id) => ({ id, object: "model", owned_by: "databricks" })),
       });
     }
@@ -68,6 +68,11 @@ function startMock() {
     }
     if (auth !== "Bearer pat-one" && auth !== "Bearer pat-two") {
       return json(401, { error_code: "UNAUTHENTICATED", message: "Invalid access token" });
+    }
+    const MAX_OUT = { "system.ai.gpt-oss-120b": 25000, "system.ai.gemma-3-12b": 8192, "system.ai.qwen3-next-80b-a3b-instruct": 10000 };
+    const cap = body && (Number.isFinite(body.max_tokens) ? body.max_tokens : Number.isFinite(body.max_completion_tokens) ? body.max_completion_tokens : Number.isFinite(body.max_output_tokens) ? body.max_output_tokens : null);
+    if (MAX_OUT[model] && cap != null && cap > MAX_OUT[model]) {
+      return json(400, { error_code: "BAD_REQUEST", message: `max_tokens (${cap}) cannot exceed ${MAX_OUT[model]}. Please reduce the length of max output tokens generated.` });
     }
     if (req.url.includes("/responses")) {
       res.writeHead(200, { "content-type": "text/event-stream" });
@@ -577,12 +582,31 @@ await test("gui: Databricks dashboard modules render with the proxy payload shap
   }
 });
 
+await test("output token caps are clamped to each model's real max_output_tokens", async () => {
+  const r1 = await chat("system.ai.gpt-oss-120b", { max_tokens: 32768 });
+  assert.equal(r1.status, 200);
+  assert.equal(mock.state.requests[mock.state.requests.length - 1].body.max_tokens, 25000);
+  const r2 = await chat("system.ai.gemma-3-12b", { max_tokens: 100000 });
+  assert.equal(r2.status, 200);
+  assert.equal(mock.state.requests[mock.state.requests.length - 1].body.max_tokens, 8192);
+  const r3 = await chat("system.ai.qwen3-next-80b-a3b-instruct", { max_completion_tokens: 50000 });
+  assert.equal(r3.status, 200);
+  assert.equal(mock.state.requests[mock.state.requests.length - 1].body.max_completion_tokens, 10000);
+  const r4 = await chat("system.ai.gpt-oss-120b", { max_tokens: 12000 });
+  assert.equal(r4.status, 200);
+  assert.equal(mock.state.requests[mock.state.requests.length - 1].body.max_tokens, 12000, "smaller caps are untouched");
+  const models = (await get("/v1/models")).json;
+  assert.equal(models.data.find((m) => m.id === "system.ai.gpt-oss-120b").max_output_tokens, 25000);
+  assert.equal(models.data.find((m) => m.id === "system.ai.gemma-3-12b").max_output_tokens, 8192);
+  assert.equal(models.data.find((m) => m.id === "system.ai.qwen3-next-80b-a3b-instruct").max_output_tokens, 10000);
+});
+
 await test("POST /models/probe pings every model and disables unapproved/deprecated ones", async () => {
   await post("/accounts", { refresh: true });
   const r = await post("/models/probe", {});
   assert.equal(r.status, 200);
   assert.equal(r.json.ok, true);
-  assert.equal(r.json.probed, 11);
+  assert.equal(r.json.probed, 13);
   assert.ok(r.json.working.includes("system.ai.gpt-oss-120b"));
   assert.ok(r.json.working.includes("system.ai.test-model"));
   assert.ok(r.json.working.includes("system.ai.disabled-one"), "works on the second account");
@@ -666,6 +690,11 @@ await test("opencode.databricks.json is a valid provider snippet and the repo pa
   assert.notEqual(p.models["system.ai.gpt-oss-120b"].disabled, true);
   assert.ok(Object.values(p.models).some((m) => m.disabled === true), "unapproved models are marked disabled");
   assert.ok(Object.values(p.models).filter((m) => m.disabled !== true).length >= 1);
+  assert.equal(p.models["system.ai.gpt-oss-120b"].limit.output, 25000);
+  assert.equal(p.models["system.ai.gemma-3-12b"].limit.output, 8192);
+  assert.equal(p.models["system.ai.qwen3-next-80b-a3b-instruct"].limit.output, 10000);
+  assert.equal(p.models["system.ai.qwen35-122b-a10b"].limit.output, 25000);
+  assert.equal(p.models["system.ai.llama-4-maverick"].limit.output, 8192);
   const { execFileSync } = await import("node:child_process");
   execFileSync(process.execPath, [path.join(ROOT, "test", "leak-check.mjs")], { cwd: ROOT, stdio: "pipe" });
 });
