@@ -178,7 +178,7 @@ Add it to OpenCode (see `opencode.mcp.json`):
 {
   "mcp": {
     "servers": {
-      "databricks-proxy": {
+      "databricks_proxy": {
         "type": "remote",
         "url": "http://127.0.0.1:17341/mcp",
         "oauth": false,
@@ -189,13 +189,17 @@ Add it to OpenCode (see `opencode.mcp.json`):
 }
 ```
 
+Use an **underscore** in the server name (`databricks_proxy`, not
+`databricks-proxy`): native tool names are `<server>_<tool>`, and models such as
+`llama-4-maverick` fail to parse hyphenated function names — they print
+`[databricks-proxy_list_models()]` as text instead of calling the tool.
 `codemode: false` keeps the four tools on the provider's native tool list
 (`databricks_proxy_list_models`, `databricks_proxy_chat`,
 `databricks_proxy_usage`, `databricks_proxy_accounts`), so smaller Databricks
 models call them directly instead of printing `search({ namespace:
 "databricks-proxy" })` as plain text. Under the default Code Mode the tools are
-found with `search({ namespace: "databricks-proxy" })` and called as
-`tools["databricks-proxy"].chat({...})` inside `execute`.
+found with `search({ namespace: "databricks_proxy" })` and called as
+`tools.databricks_proxy.chat({...})` inside `execute`.
 
 `opencode.mcp.json` also shows the Databricks Unity Gateway MCP service
 (`system.ai.genie_one_mcp`):
@@ -204,7 +208,7 @@ found with `search({ namespace: "databricks-proxy" })` and called as
 {
   "mcp": {
     "servers": {
-      "databricks-genie": {
+      "databricks_genie": {
         "type": "remote",
         "url": "https://<workspace-host>/ai-gateway/mcp-services/system.ai.genie_one_mcp",
         "oauth": { "scope": "ai-gateway offline_access" }
@@ -235,10 +239,11 @@ No Unity Gateway CLI (`uv` / `ug`) is needed. MCP is optional and separate:
 
 - `http://127.0.0.1:17341/mcp` — the proxy's own MCP endpoint (tools
   `list_models`, `chat`, `usage`, `accounts`); its `chat` tool calls the same
-  REST API through the account pool. Configured with `codemode: false` so the
-  tools are native (`databricks_proxy_chat`, ...); with Code Mode enabled they
-  are found with `search({ namespace: "databricks-proxy" })` and called as
-  `tools["databricks-proxy"].chat({...})` inside `execute`.
+  REST API through the account pool. Registered as `databricks_proxy` with
+  `codemode: false` so the tools are native (`databricks_proxy_chat`, ...);
+  with Code Mode enabled they are found with
+  `search({ namespace: "databricks_proxy" })` and called as
+  `tools.databricks_proxy.chat({...})` inside `execute`.
 - `https://<workspace-host>/ai-gateway/mcp-services/system.ai.genie_one_mcp` —
   Databricks' own Unity Gateway MCP service (Genie One), independent of the
   model proxy and configured as `databricks-genie` in `opencode.mcp.json`.
