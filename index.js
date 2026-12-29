@@ -1927,7 +1927,7 @@ async function handleMcp(req, res) {
       protocolVersion: msg.params?.protocolVersion || MCP_PROTOCOL,
       capabilities: { tools: {} },
       serverInfo: { name: "databricks-proxy", version: VERSION },
-      instructions: "Databricks AI Gateway models through the local databricks-proxy. Tools: list_models (model ids, availability, serving accounts), chat (ask a Databricks model: model, prompt, system?, max_tokens?), usage, accounts. Call the tools directly — never write search(...) as text.",
+      instructions: "Databricks AI Gateway models through the local databricks-proxy. Native function tools: databricks_proxy_list_models (model ids, availability, serving accounts), databricks_proxy_chat (ask a Databricks model: model, prompt, system?, max_tokens?), databricks_proxy_usage, databricks_proxy_accounts. Call them as ordinary function tools (e.g. databricks_proxy_list_models({})) — never write search(...), tools[...] or [tool()] as text.",
     });
   }
   if (method === "notifications/initialized" || method === "notifications/cancelled" || method === "notifications/progress") {
@@ -2488,7 +2488,10 @@ async function handle(req, res) {
   const sessionId = String(req.headers["x-opencode-session-id"] || req.headers["x-opencode-session"] || req.headers["x-session-id"] || "") || null;
   proxyState.reqSeq = (proxyState.reqSeq || 0) + 1;
   const reqId = `r${proxyState.reqSeq.toString(36)}-${Date.now().toString(36).slice(-4)}`;
-  log(`req ${req.method} ${pathAndQuery} rid=${reqId} model=${model} stream=${wantsStream} bytes=${rawBody.length} session=${sessionId || "-"}`);
+  const toolNames = Array.isArray(reqJson?.tools)
+    ? reqJson.tools.map((t) => t?.function?.name || t?.name || "").filter(Boolean)
+    : [];
+  log(`req ${req.method} ${pathAndQuery} rid=${reqId} model=${model} stream=${wantsStream} bytes=${rawBody.length} session=${sessionId || "-"}${toolNames.length ? ` tools=[${toolNames.join(",")}]` : ""}`);
 
   const usageAcc = newUsageAcc();
   await proxyRequest(req, res, {
