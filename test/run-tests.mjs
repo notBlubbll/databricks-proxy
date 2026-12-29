@@ -570,6 +570,59 @@ await test("gui: Databricks dashboard modules render with the proxy payload shap
   }
 });
 
+await test("trial end date is exposed in /status and blocks requests after the cutoff for all accounts", async () => {
+  const st = (await get("/status")).json;
+  assert.equal(st.trial.endsAt, Date.parse("2027-01-26T20:36:27+01:00"));
+  assert.equal(st.trial.ended, false);
+  assert.equal(st.trial.label, "2027-01-26T19:36:27.000Z");
+  const p3 = 17443;
+  const accounts3 = path.join(TMP, "accounts3.json");
+  fs.writeFileSync(accounts3, JSON.stringify({
+    accounts: [
+      { name: "one", host: `http://127.0.0.1:${mock.port}`, token: "pat-one" },
+      { name: "two", host: `http://127.0.0.1:${mock.port}`, token: "pat-two" },
+    ],
+    active: "one", pins: {}, seen: {}, ignoredProfiles: [],
+  }));
+  const proxy3 = startProxy({
+    DATABRICKS_PROXY_PORT: String(p3),
+    DATABRICKS_PROXY_ACCOUNTS_FILE: accounts3,
+    DATABRICKS_PROXY_USAGE_FILE: path.join(TMP, "usage3.json"),
+    DATABRICKS_PROXY_LOG_FILE: path.join(TMP, "proxy3.log"),
+    DATABRICKS_PROXY_MODELS_FILE: path.join(TMP, "models3.json"),
+    DATABRICKS_PROXY_FAKE_CLI: JSON.stringify({ profiles: { profiles: [] } }),
+    DATABRICKS_PROXY_TRIAL_END: "2020-01-01T00:00:00Z",
+  });
+  try {
+    await proxy3.waitReady();
+    const before = mock.state.requests.length;
+    const r = await fetch(`http://127.0.0.1:${p3}/v1/chat/completions`, {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ model: "system.ai.gpt-oss-120b", max_tokens: 16, messages: [{ role: "user", content: "hi" }] }),
+    });
+    assert.equal(r.status, 403);
+    const j = await r.json();
+    assert.equal(j.error.code, "trial_expired");
+    assert.match(j.error.message, /trial quota ended/);
+    assert.equal(mock.state.requests.length, before, "no upstream request after the trial end");
+    const s3 = await (await fetch(`http://127.0.0.1:${p3}/status`)).json();
+    assert.equal(s3.trial.ended, true);
+    const mcp = await (await fetch(`http://127.0.0.1:${p3}/mcp`, {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "chat", arguments: { model: "system.ai.gpt-oss-120b", prompt: "hi" } } }),
+    })).json();
+    assert.equal(mcp.result.isError, true);
+    assert.match(mcp.result.content[0].text, /trial quota ended/);
+    const models = await (await fetch(`http://127.0.0.1:${p3}/v1/models`)).json();
+    assert.ok(models.data.length >= 50, "fallback catalog is still served");
+    assert.equal(mock.state.requests.length, before, "catalog refresh does not call upstream after the trial end");
+    // Local control routes still answer.
+    assert.equal((await fetch(`http://127.0.0.1:${p3}/healthz`)).status, 200);
+  } finally {
+    proxy3.child.kill();
+  }
+});
+
 await test("opencode.databricks.json is a valid provider snippet and the repo passes leak-check", async () => {
   const cfg = JSON.parse(fs.readFileSync(path.join(ROOT, "opencode.databricks.json"), "utf8"));
   const p = cfg.providers.databricks;

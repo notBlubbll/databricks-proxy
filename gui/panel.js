@@ -89,6 +89,11 @@ function body(env, view, pal, v, innerW, padX, viewportH) {
   const total = v.totals.input + v.totals.output;
   const overview = [header(env, view, v), rail(env, pal, v)];
   if (state.error) overview.push(ui.text(state.error, { ...MICRO, color: "text-muted", wrap: true }));
+  const trial = state.statusReport && state.statusReport.trial;
+  if (trial && trial.ended) {
+    const when = trial.label ? `${trial.label.replace("T", " ").slice(0, 19)} UTC` : "the trial end date";
+    overview.push(ui.text(`Databricks trial quota ended at ${when} — requests are blocked.`, { ...MICRO, color: "status-warning", wrap: true }));
+  }
   const parts = [ui.col({ key: "sec-overview", w: "full", gap: SECTION_GAP }, overview)];
   if (v.rows.length === 0) {
     parts.push(statusCard(view, "databricks-empty", "No requests in this window", "Usage appears here as soon as a request goes through the proxy.", null));

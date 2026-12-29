@@ -88,6 +88,18 @@ Each account is one workspace login in `accounts.json` (git-ignored):
 - Models are registered with `low` / `medium` / `high` reasoning variants
   (`reasoningEffort`, sent upstream as `reasoning_effort`).
 
+## Trial end date
+
+The Databricks trial quota ends on **Jan 26, 2027, 8:36:27 PM GMT+1**
+(`2027-01-26T19:36:27Z`). From that instant every request to Databricks is
+blocked for **all accounts**: proxied `/v1/*` requests answer `403` with
+`error.code = "trial_expired"`, MCP `chat` errors, and the catalog refresh
+stops calling upstream (cached or built-in model ids are still listed;
+`/status`, `/usage`, `/accounts`, `/healthz` keep working). `/status` reports
+`trial: { endsAt, ended, label }`. Override the cutoff with
+`DATABRICKS_PROXY_TRIAL_END=<ISO date>` or disable it with
+`DATABRICKS_PROXY_TRIAL_END=off`.
+
 ## Dashboard
 
 **Databricks: Show usage** opens a panel laid out like OpenCode's Context page:

@@ -99,7 +99,7 @@ workspace hosts and masked credential hints, never full tokens.
 | `GET /healthz` | `databricks-proxy OK`. |
 | `GET /v1/models`, `GET /v1/models/<id>` | Model catalog with account availability. |
 | `POST /v1/chat/completions`, `POST /v1/responses` | Streaming or non-streaming proxy calls. |
-| `GET /status` | Streams, retries, accounts, catalog, recent errors and usage glance. |
+| `GET /status` | Streams, retries, accounts, catalog, `trial: { endsAt, ended, label }`, recent errors and usage glance. |
 | `GET /accounts` | Accounts, active id, pins, default host (credentials masked). |
 | `POST /accounts` | Account actions below. |
 | `GET /accounts/reveal?slot=N` | Full token or profile of slot N (loopback only, refused to browser origins). |
@@ -164,6 +164,7 @@ State, usage, logs and the model cache live beside `index.js` by default; keep
 | `DATABRICKS_PROXY_UPSTREAM` | Override the upstream base URL (tests / gateways) |
 | `DATABRICKS_PROXY_PRICING` | `model=in/out/cached,...` USD per 1M tokens (no `system.ai.` prefix) |
 | `DATABRICKS_PROXY_DEFAULT_HOST` | Workspace host used by **Add account** |
+| `DATABRICKS_PROXY_TRIAL_END` | `2027-01-26T20:36:27+01:00` (Jan 26, 2027 8:36:27 PM GMT+1). After this instant every upstream request is blocked for all accounts (`403`, `error.code = "trial_expired"`); `off` disables the cutoff |
 | `DATABRICKS_PROXY_CLI` | `databricks` — CLI binary used for profiles/tokens |
 | `DATABRICKS_PROXY_FAKE_CLI` | JSON fixture for the CLI (tests) |
 | `DATABRICKS_HOST`, `DATABRICKS_TOKEN` | Fallback single account |

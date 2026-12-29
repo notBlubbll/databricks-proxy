@@ -62,6 +62,20 @@ const BUFFER_UNTIL_COMPLETE = !/^(0|false|off)$/i.test(process.env.DATABRICKS_PR
 const LOG_MAX_BYTES = 2 * 1024 * 1024;
 const DEBUG = /^(1|true|on)$/i.test(process.env.DATABRICKS_PROXY_DEBUG || "");
 
+// Databricks trial quota end-of-life (Jan 26, 2027, 8:36:27 PM GMT+1 =
+// 2027-01-26T19:36:27Z). After this instant every request to Databricks is
+// blocked for ALL accounts: the proxy answers 403 trial_expired, MCP chat
+// errors, and the catalog refresh stops calling upstream.
+const TRIAL_END_DEFAULT = "2027-01-26T20:36:27+01:00";
+const TRIAL_END_MS = (() => {
+  const raw = String(process.env.DATABRICKS_PROXY_TRIAL_END || "").trim();
+  if (/^(off|never|none)$/i.test(raw)) return Infinity;
+  const t = raw ? Date.parse(raw) : Date.parse(TRIAL_END_DEFAULT);
+  return Number.isFinite(t) ? t : Date.parse(TRIAL_END_DEFAULT);
+})();
+function trialEnded(now = Date.now()) { return now >= TRIAL_END_MS; }
+function trialEndIso() { return Number.isFinite(TRIAL_END_MS) ? new Date(TRIAL_END_MS).toISOString() : null; }
+
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const DEBUG_LOOP = DEBUG;
 
@@ -1080,7 +1094,7 @@ async function refreshCatalog({ force = false } = {}) {
   if (catalog.loading) return catalog.loading;
   catalog.loading = (async () => {
     if (!accounts.length) await refreshCliProfiles({ force: true }).catch(() => {});
-    for (const acc of accounts) {
+    for (const acc of trialEnded() ? [] : accounts) {
       try {
         const ids = await fetchCatalogFromAccount(acc);
         if (ids.length) {
@@ -1430,6 +1444,7 @@ function statusReport() {
     accountCount: accounts.length,
     activeAccount: store.active || null,
     catalog: { count: catalog.models.length, source: catalog.source, fetchedAt: catalog.fetchedAt },
+    trial: { endsAt: TRIAL_END_MS, ended: trialEnded(), label: trialEndIso() },
     usage: { since: usage.since, today: windowStats(null, today), lifetime: usage.lifetime },
   };
 }
@@ -1534,6 +1549,7 @@ async function handleAccountsRoute(req, res, url) {
 // ===========================================================================
 // ---- non-streaming chat helper (MCP + dashboard) ---------------------------
 async function callModelChat({ model, prompt, system = "", max_tokens = 1024, temperature, sessionId = "mcp" }) {
+  if (trialEnded()) throw new Error(`Databricks trial quota ended at ${trialEndIso()} — requests are blocked`);
   if (!model) throw new Error("model is required");
   if (!prompt) throw new Error("prompt is required");
   const messages = [];
@@ -2189,6 +2205,18 @@ async function handle(req, res) {
     return sendJson(res, 200, { id, object: "model", created: 0, owned_by: "databricks", name: info.name, family: info.family, context_length: lim.context, accounts: accounts.filter((a) => !a._modelAccess || a._modelAccess[id] !== "disabled").map((a) => a.id) });
   }
 
+  // Databricks trial quota end-of-life: block every upstream request for all
+  // accounts once the cutoff has passed.
+  if (trialEnded()) {
+    return sendJson(res, 403, {
+      error: {
+        message: `databricks-proxy: Databricks trial quota ended at ${trialEndIso()} — requests are blocked.`,
+        type: "proxy_error",
+        code: "trial_expired",
+      },
+    });
+  }
+
   proxyState.active++;
   proxyState.updated = Date.now();
   res.on("close", () => { proxyState.active = Math.max(0, proxyState.active - 1); proxyState.updated = Date.now(); });
@@ -2485,6 +2513,7 @@ export default {
 };
 
 export const __test = {
+  TRIAL_END_MS, trialEnded,
   modelDisplayName, modelFamily, modelLimits, opencodeModelInfo, providerConfigObject,
   analyzeEvent, eventData, makeEventizer, bulkToChunkJSON, terminalOf, isErrorPayload, parseUsageFromText,
   upstreamTarget, accountBase, PRICING, FALLBACK_MODELS,
