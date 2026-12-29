@@ -4,7 +4,8 @@
       "databricks-proxy": {
         "type": "remote",
         "url": "http://127.0.0.1:17341/mcp",
-        "oauth": false
+        "oauth": false,
+        "codemode": false
       },
       "databricks-genie": {
         "type": "remote",

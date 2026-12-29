@@ -1927,7 +1927,7 @@ async function handleMcp(req, res) {
       protocolVersion: msg.params?.protocolVersion || MCP_PROTOCOL,
       capabilities: { tools: {} },
       serverInfo: { name: "databricks-proxy", version: VERSION },
-      instructions: "Databricks AI Gateway models through the local databricks-proxy. Use list_models to discover ids and chat to ask a model.",
+      instructions: "Databricks AI Gateway models through the local databricks-proxy. Tools: list_models (model ids, availability, serving accounts), chat (ask a Databricks model: model, prompt, system?, max_tokens?), usage, accounts. Call the tools directly — never write search(...) as text.",
     });
   }
   if (method === "notifications/initialized" || method === "notifications/cancelled" || method === "notifications/progress") {

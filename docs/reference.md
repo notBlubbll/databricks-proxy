@@ -161,7 +161,12 @@ workspace hosts and masked credential hints, never full tokens.
 | `accounts` | Configured accounts (masked) and the active one. |
 
 [`opencode.mcp.json`](../opencode.mcp.json) shows both MCP servers: the local
-proxy (`databricks-proxy` -> `http://127.0.0.1:17341/mcp`, `oauth: false`) and
+proxy (`databricks-proxy` -> `http://127.0.0.1:17341/mcp`, `oauth: false`,
+`codemode: false` so the tools stay on the provider's native tool list as
+`databricks_proxy_list_models`, `databricks_proxy_chat`,
+`databricks_proxy_usage`, `databricks_proxy_accounts` — smaller models otherwise
+print `search({ namespace: "databricks-proxy" })` as text instead of calling
+it) and
 the Databricks Unity Gateway MCP service (`databricks-genie` ->
 `https://<workspace-host>/ai-gateway/mcp-services/system.ai.genie_one_mcp`,
 OAuth scope `ai-gateway offline_access`). The service URL pattern is
